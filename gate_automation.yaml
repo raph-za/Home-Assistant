@@ -1,0 +1,133 @@
+# ============================================================
+#  DRIVEWAY GATE
+# ============================================================
+
+homeassistant:
+
+# ------------------------------------------------------------
+# HELPERS
+# ------------------------------------------------------------
+input_datetime:
+  gate_last_opened:
+    name: "Gate - Last Opened"
+    has_date: true
+    has_time: true
+
+input_boolean:
+  gate_open_alert_sent:
+    name: "Gate - 2 Min Alert Sent"
+    icon: mdi:bell-check
+
+# ============================================================
+#  TEMPLATE - LAST OPENED
+# ============================================================
+template:
+  - trigger:
+      - platform: time_pattern
+        minutes: /1
+    sensor:
+      - name: "Gate Last Opened"
+        unique_id: gate_last_opened_sensor
+        icon: mdi:clock-outline
+        state: >
+          {% set dt = states('input_datetime.gate_last_opened') | as_datetime | as_local %}
+          {{ relative_time(dt) if dt else 'Never' }}
+
+# ------------------------------------------------------------
+# AUTOMATIONS
+# ------------------------------------------------------------
+automation:
+  # 1. Gate Opened — TTS + Phone Notification
+  - alias: "Gate - Notify When Opened"
+    description: "TTS announcement and phone notification when the gate opens."
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.gate01_gate_open_closed
+        from: "off"
+        to: "on"
+    condition: []
+    action:
+      # Record the last opened time
+      - service: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.gate_last_opened
+        data:
+          datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+
+      # Reset the 2-min alert flag
+      - service: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.gate_open_alert_sent
+
+      # TTS on Google speaker
+      - service: tts.google_translate_say
+        target:
+          entity_id: media_player.living_room_speaker
+        data:
+          message: "Attention: The driveway gate has been opened."
+          language: "en"
+
+      # Phone notification
+      - service: notify.mobile_app_miphonee
+        data:
+          title: "🚗 Driveway Gate Opened"
+          message: >
+            The driveway gate was opened at
+            {{ now().strftime('%H:%M') }} on
+            {{ now().strftime('%A, %d %B %Y') }}.
+          data:
+            tag: gate_opened
+            importance: high
+    mode: single
+
+  # 2. Gate Open Too Long — Alert after 2 minutes
+  - alias: "Gate - Alert If Open Too Long"
+    description: "TTS warning and phone alert if the gate stays open for more than 2 minutes."
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.gate01_gate_open_closed
+        to: "on"
+        for:
+          minutes: 2
+    condition:
+      - condition: state
+        entity_id: input_boolean.gate_open_alert_sent
+        state: "off"
+    action:
+      # Mark alert as sent so it only fires once per open event
+      - service: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.gate_open_alert_sent
+
+      # TTS warning
+      - service: tts.google_translate_say
+        target:
+          entity_id: media_player.living_room_speaker
+        data:
+          message: "Warning: The driveway gate has been open for more than 2 minutes. Please check the gate."
+          language: "en"
+
+      # Phone notification
+      - service: notify.mobile_app_miphonee
+        data:
+          title: "⚠️ Gate Still Open!"
+          message: "The driveway gate has been open for over 2 minutes. Please check it."
+          data:
+            tag: gate_open_too_long
+            importance: high
+    mode: single
+
+  # 3. Gate Closed — Reset alert flag
+  - alias: "Gate - Reset On Close"
+    description: "Resets the 2-minute alert flag when the gate is closed."
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.gate01_gate_open_closed
+        from: "on"
+        to: "off"
+    condition: []
+    action:
+      - service: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.gate_open_alert_sent
+    mode: single
