@@ -1,0 +1,301 @@
+automation:
+  # FAJR PRAYER Automation
+  - id: "2020042901"
+    alias: FAJR Adthaan
+    trigger:
+      - trigger: time
+        at:
+          - sensor.nmmt_farj_athaan
+    action:
+      - data:
+          volume_level: 0.4
+        action: media_player.volume_set
+        target:
+          entity_id: media_player.living_room_speaker
+      - data:
+          media_content_id: https://192.168.0.200:8123/local/azan3.mp3
+          media_content_type: music/mp3
+        action: media_player.play_media
+        target:
+          entity_id: media_player.living_room_speaker
+      - delay: 00:00:00
+    mode: single
+
+  # Dhuhr PRAYER Automation
+  - id: "2020042903"
+    alias: Dhuhr Adthaan
+    trigger:
+      - trigger: time
+        at:
+          - sensor.nmmt_zuhr_athaan
+    action:
+      #paused TV if currently playing
+      - if:
+          - condition: state
+            entity_id: media_player.family_room_tv
+            state: playing
+        then:
+          - action: media_player.media_pause
+            target:
+              entity_id: media_player.family_room_tv
+      - action: media_player.volume_set
+        target:
+          entity_id: media_player.living_room_speaker
+        data:
+          volume_level: 0.5
+      - delay: "00:00:01"
+      # play Athaan MP3
+      - action: media_player.play_media
+        target:
+          entity_id: media_player.living_room_speaker
+        data:
+          media_content_id: http://192.168.0.200:8123/local/azan3.mp3
+          media_content_type: music/mp3
+      # Wait for Azaan to finish before resuming TV
+      - delay: "00:05:00"
+
+      - action: media_player.media_play
+        target:
+          entity_id: media_player.family_room_tv
+    mode: single
+
+  # ------------------------------------------------------------
+  # ASR — 10 min pre-notification
+  # ------------------------------------------------------------
+  - id: "azaan_asr_notify"
+    alias: "NMMT - Asr Azaan Notification (10 min)"
+    trigger:
+      - trigger: template
+        value_template: >
+          {{ (as_datetime(states('sensor.asr_azaan_time')) - now()).total_seconds() | int == 600 }}
+    action:
+      - action: notify.mobile_app_miphonee
+        data:
+          title: "🕌 Asr Azaan in 10 minutes"
+          message: "Asr Azaan at {{ states('sensor.asr_azaan') }}"
+    mode: single
+
+  # ASR PRAYER Automation
+  - id: "2020078903"
+    alias: ASR Adthaan
+    trigger:
+      - trigger: time
+        at:
+          - sensor.nmmt_asr_athaan
+    action:
+      #paused TV if currently playing
+      - if:
+          - condition: state
+            entity_id: media_player.family_room_tv
+            state: playing
+        then:
+          - action: media_player.media_pause
+            target:
+              entity_id: media_player.family_room_tv
+      - action: media_player.volume_set
+        target:
+          entity_id: media_player.living_room_speaker
+        data:
+          volume_level: 0.5
+      - delay: "00:00:01"
+
+      # play Athaan MP3
+      - action: media_player.play_media
+        target:
+          entity_id: media_player.living_room_speaker
+        data:
+          media_content_id: http://192.168.0.200:8123/local/azan3.mp3
+          media_content_type: music/mp3
+
+      # Wait for Azaan to finish before resuming TV
+      - delay: "00:05:00"
+      # resumes media
+      - action: media_player.media_play
+        target:
+          entity_id: media_player.family_room_tv
+    mode:
+      single
+
+      # MAGRIB
+  - id: "2020043902"
+    alias: MAGHRIB Adthaan
+    trigger:
+      - trigger: time
+        at: sensor.nmmt_maghrib_athaan
+    action:
+      - data:
+          volume_level: 0.5
+        action: media_player.volume_set
+        target:
+          entity_id: media_player.living_room_speaker
+      - data:
+          media_content_id: http://192.168.0.200:8123/local/azan3.mp3
+          media_content_type: music/mp3
+        action: media_player.play_media
+        target:
+          entity_id: media_player.living_room_speaker
+      - delay: "00:00:00"
+    mode: single
+
+    #  ISHA
+  - id: "2020042902"
+    alias: ISHA Adthaan
+    trigger:
+      - trigger: time
+        at:
+          - sensor.nmmt_isha_athaan
+    action:
+      - data:
+          volume_level: 0.5
+        action: media_player.volume_set
+        target:
+          entity_id: media_player.living_room_speaker
+      - data:
+          media_content_id: https://192.168.0.200:8123/local/azan3.mp3
+          media_content_type: music/mp3
+        action: media_player.play_media
+        target:
+          entity_id: media_player.living_room_speaker
+      - delay: "00:00:00"
+    mode: single
+
+template:
+  - sensor:
+      - name: "Fajr Athaan Time"
+        unique_id: fajr_athaan_time
+        device_class: timestamp
+        state: >
+          {% set t = states('sensor.nmmt_fajr_athaan') %}
+          {% if t | length == 5 %}
+            {{ now().strftime('%Y-%m-%d') ~ 'T' ~ t ~ ':00+02:00' }}
+          {% else %}
+            unknown
+          {% endif %}
+
+      - name: "Zuhr Athaan Time"
+        unique_id: zuhr_athaan_time
+        device_class: timestamp
+        state: >
+          {% set t = states('sensor.nmmt_zuhr_athaan') %}
+          {% if t | length == 5 %}
+            {{ now().strftime('%Y-%m-%d') ~ 'T' ~ t ~ ':00+02:00' }}
+          {% else %}
+            unknown
+          {% endif %}
+
+      - name: "Asr Athaan Time"
+        unique_id: asr_athaan_time
+        device_class: timestamp
+        state: >
+          {% set t = states('sensor.nmmt_asr_athaan') %}
+          {% if t | length == 5 %}
+            {{ now().strftime('%Y-%m-%d') ~ 'T' ~ t ~ ':00+02:00' }}
+          {% else %}
+            unknown
+          {% endif %}
+
+      - name: "Maghrib Athaan Time"
+        unique_id: maghrib_athaan_time
+        device_class: timestamp
+        state: >
+          {% set t = states('sensor.nmmt_maghrib_athaan') %}
+          {% if t | length == 5 %}
+            {{ now().strftime('%Y-%m-%d') ~ 'T' ~ t ~ ':00+02:00' }}
+          {% else %}
+            unknown
+          {% endif %}
+
+      - name: "Esha Athaan Time"
+        unique_id: esha_athaan_time
+        device_class: timestamp
+        state: >
+          {% set t = states('sensor.nmmt_esha_athaan') %}
+          {% if t | length == 5 %}
+            {{ now().strftime('%Y-%m-%d') ~ 'T' ~ t ~ ':00+02:00' }}
+          {% else %}
+            unknown
+          {% endif %}
+
+      # ------------------------------------------------------------
+      # Next Prayer Name
+      # ------------------------------------------------------------
+      - name: "Next Prayer"
+        unique_id: next_prayer
+        icon: mdi:mosque
+        state: >
+          {% set prayers = [
+            ('Fajr',    states('sensor.nmmt_fajr_athaan')),
+            ('Zuhr',    states('sensor.nmmt_zuhr_athaan')),
+            ('Asr',     states('sensor.nmmt_asr_athaan')),
+            ('Maghrib', states('sensor.nmmt_maghrib_athaan')),
+            ('Esha',    states('sensor.nmmt_esha_athaan'))
+          ] %}
+          {% set ns = namespace(next='Fajr') %}
+          {% for name, t in prayers %}
+            {% if t not in ('unknown', 'unavailable') %}
+              {% if as_datetime(t) > now() and ns.next == 'Fajr' and name != 'Fajr' %}
+                {% set ns.next = name %}
+              {% elif as_datetime(t) > now() and name == 'Fajr' %}
+                {% set ns.next = name %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+          {% for name, t in prayers %}
+            {% if t not in ('unknown', 'unavailable') %}
+              {% if as_datetime(t) > now() %}
+                {% if loop.first or as_datetime(t) < as_datetime(ns.next) %}
+                  {% set ns.next = name %}
+                {% endif %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.next }}
+
+      # ------------------------------------------------------------
+      # Next Prayer Time
+      # ------------------------------------------------------------
+      - name: "Next Prayer Time"
+        unique_id: next_prayer_time
+        device_class: timestamp
+        icon: mdi:clock-outline
+        state: >
+          {% set prayers = [
+            ('Fajr',    states('sensor.nmmt_fajr_athaan')),
+            ('Zuhr',    states('sensor.nmmt_zuhr_athaan')),
+            ('Asr',     states('sensor.nmmt_asr_athaan')),
+            ('Maghrib', states('sensor.nmmt_maghrib_athaan')),
+            ('Esha',    states('sensor.nmmt_esha_athaan'))
+          ] %}
+          {% set ns = namespace(next_time='unknown') %}
+          {% for name, t in prayers %}
+            {% if t not in ('unknown', 'unavailable') %}
+              {% if as_datetime(t) > now() %}
+                {% if ns.next_time == 'unknown' or as_datetime(t) < as_datetime(ns.next_time) %}
+                  {% set ns.next_time = t %}
+                {% endif %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.next_time }}
+
+      # ------------------------------------------------------------
+      # Countdown to Next Prayer
+      # ------------------------------------------------------------
+      - name: "Next Prayer Countdown"
+        unique_id: next_prayer_countdown
+        icon: mdi:timer-outline
+        state: >
+          {% set t = states('sensor.next_prayer_time') %}
+          {% if t not in ('unknown', 'unavailable') %}
+            {% set diff = (as_datetime(t) - now()).total_seconds() | int %}
+            {% if diff > 0 %}
+              {% set h = (diff // 3600) %}
+              {% set m = ((diff % 3600) // 60) %}
+              {% set s = (diff % 60) %}
+              {{ '%02d:%02d:%02d' | format(h, m, s) }}
+            {% else %}
+              Now
+            {% endif %}
+          {% else %}
+            unknown
+          {% endif %}
